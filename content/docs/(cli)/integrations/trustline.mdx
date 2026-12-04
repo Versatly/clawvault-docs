@@ -1,0 +1,48 @@
+---
+title: "Trustline"
+description: "Track e-signature agreements sent through Trustline's MCP server in ClawVault memory."
+---
+
+[Trustline](https://trustline.app) is an e-signature app that AI agents can drive over its remote MCP server or REST API to send contracts, track signing progress, and fetch signed PDFs with a hash-chained audit certificate.
+
+Pairing Trustline with ClawVault gives your agent persistent memory across sessions so it remembers which agreements were sent, who still needs to sign, and where each envelope stands without re-scanning every past thread.
+
+## Connect Trustline MCP
+
+Trustline exposes a remote Streamable HTTP MCP server at `https://trustline.app/api/mcp`. Clients with OAuth connectors can sign in directly with the URL, or you can configure an API key header:
+
+```json
+{
+  "mcpServers": {
+    "trustline": {
+      "url": "https://trustline.app/api/mcp",
+      "headers": { "Authorization": "Bearer tlk_..." }
+    }
+  }
+}
+```
+
+## Record Sent Agreements in ClawVault
+
+After your agent sends an agreement with `tl_create` (or checks progress with `tl_read`), record the envelope ID, signer, and status in ClawVault:
+
+```bash
+# Log a newly sent agreement as a commitment
+clawvault remember commitment "Consulting agreement - Ada Lovelace" \
+  --content "Sent via Trustline (env_1234). Signer: [[ada-lovelace]]. Status: sent."
+
+# Update status once signed and downloaded
+clawvault remember fact "Consulting agreement signed - Ada Lovelace" \
+  --content "Trustline envelope env_1234 completed. Signed PDF and audit certificate archived."
+```
+
+## Recall Status in Later Sessions
+
+In a new session, your agent can retrieve open agreements before checking `tl_read` or sending a reminder with `tl_send`:
+
+```bash
+clawvault search "Trustline" -c commitments
+clawvault context "consulting agreement status" --profile planning
+```
+
+Because Trustline keeps reads (`tl_read`, `tl_help`) separate from writes (`tl_create`, `tl_send`, `tl_update`, `tl_delete`) and supports optional human approval per envelope, combining it with ClawVault memory keeps multi-session contract workflows traceable and predictable.
